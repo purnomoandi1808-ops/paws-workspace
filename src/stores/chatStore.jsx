@@ -1,5 +1,7 @@
 import { create } from 'zustand';
 import { supabase } from '@/lib/supabase/client';
+import { chatWithOllama } from '@/lib/ollama';
+import useSettingsStore from './settingsStore';
 
 const useChatStore = create((set, get) => ({
   messages: [],
@@ -84,6 +86,45 @@ const useChatStore = create((set, get) => ({
   abortStreaming: () => set({ currentAssistantMessage: null, isStreaming: false }),
 
   clearMessages: () => set({ messages: [], currentAssistantMessage: null }),
+
+  // Send a complete chat turn: user msg → Ollama → assistant msg → DB
+  sendChatTurn: async (sessionId, content) => {
+    const settings = useSettingsStore.getState();
+
+    // 1. Save user message
+    await get().addUserMessage(sessionId, content);
+
+    // 2. Get conversation history
+    const messages = get().messages.map((m) => ({
+      role: m.role,
+      content: m.content,
+    }));
+
+    // 3. Start streaming UI
+    get().addAssistantMessage('');
+    set({ isStreaming: true });
+
+    try {
+      // 4. Call Ollama directly
+      await chatWithOllama(
+        messages,
+        (token) => {
+          get().appendStreamingToken(token);
+        },
+        {
+          model: settings.aiModel || 'qwen3.6:27b',
+          temperature: settings.temperature || 0.7,
+        }
+      );
+    } catch (err) {
+      get().abortStreaming();
+      get().addAssistantMessage(`⚠️ Error: ${err.message}\n\nPastikan Cloudflare Tunnel (cloudflared) masih berjalan.`);
+      throw err;
+    }
+
+    // 5. Save to DB
+    await get().finalizeStreaming(sessionId);
+  },
 }));
 
 export default useChatStore;

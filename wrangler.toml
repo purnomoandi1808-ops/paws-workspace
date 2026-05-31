@@ -1,0 +1,6 @@
+name = "paws-workspace"
+compatibility_date = "2024-12-30"
+pages_build_output_dir = "dist"
+
+[vars]
+OLLAMA_BASE_URL = "https://rocket-organize-girlfriend-mods.trycloudflare.com"

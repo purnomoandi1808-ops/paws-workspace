@@ -1,7 +1,5 @@
-import { sendChatMessage } from '@/lib/api/chat';
 import useChatStore from '@/stores/chatStore';
 import useSessionStore from '@/stores/sessionStore';
-import { format } from 'date-fns';
 
 export function useChat() {
   const sendMessage = async (content) => {
@@ -11,7 +9,7 @@ export function useChat() {
     useChatStore.setState({ isLoading: true });
 
     try {
-      await sendChatMessage(sessionId, content);
+      await useChatStore.getState().sendChatTurn(sessionId, content);
 
       // Auto-generate session title from first user message
       const messages = useChatStore.getState().messages;
@@ -21,7 +19,6 @@ export function useChat() {
       }
     } catch (err) {
       console.error('Chat error:', err);
-      // Could show toast notification here
     } finally {
       useChatStore.setState({ isLoading: false });
     }

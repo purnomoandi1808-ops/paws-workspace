@@ -42,6 +42,11 @@ Jawab dengan jelas, ringkas, dan langsung pada intinya.`;
     res.setHeader('Cache-Control', 'no-cache');
     res.setHeader('Connection', 'keep-alive');
 
+    // Use AbortController for timeout
+    const controller = new AbortController();
+    const timeoutMs = parseInt(process.env.OLLAMA_TIMEOUT_MS) || 120000; // 2 min default
+    const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+
     const ollamaUrl = `${OLLAMA_BASE}/api/chat`;
 
     const response = await fetch(ollamaUrl, {
@@ -53,10 +58,11 @@ Jawab dengan jelas, ringkas, dan langsung pada intinya.`;
         stream: true,
         options: {
           temperature,
-          num_ctx: 8192,
+          num_ctx: 4096,
         },
       }),
-    });
+      signal: controller.signal,
+    }).finally(() => clearTimeout(timeoutId));
 
     if (!response.ok) {
       const errorText = await response.text();
